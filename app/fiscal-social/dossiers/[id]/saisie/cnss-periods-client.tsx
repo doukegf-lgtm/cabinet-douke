@@ -400,6 +400,40 @@ export default function CnssPeriodsClient({ dossierId }: { dossierId: string }) 
     }
   }
 
+  async function reopenSection() {
+    if (!input) return
+    if (!reviewNote.trim()) {
+      setError('Le motif de réouverture est obligatoire.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(
+        `/api/fiscal/dossiers/${dossierId}/sections/${input.id}/reopen`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: reviewNote.trim() }),
+        },
+      )
+      const result: unknown = await response.json()
+      if (!response.ok) {
+        throw new Error(isRecord(result) && typeof result.error === 'string'
+          ? result.error : 'Réouverture CNSS impossible.')
+      }
+      setNotice('Section CNSS rouverte. Complétez les salaires ou les périodes, puis soumettez de nouveau à la revue.')
+      setReviewNote('')
+      setCalcResult(null)
+      setCalcBlockers([])
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erreur de réouverture CNSS.')
+    } finally {
+      setSaving(false)
+    }
+  }
   async function calculate() {
     setSaving(true)
     setError('')
@@ -709,6 +743,27 @@ export default function CnssPeriodsClient({ dossierId }: { dossierId: string }) 
               <button type="button" disabled={saving} onClick={() => void calculate()}
                 className="mt-3 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">
                 Calculer les arriérés CNSS de {year}
+              </button>
+            </div>
+          )}
+
+          {input?.status === 'validated' && !locked && (
+            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+              <h3 className="font-semibold text-amber-950">Corriger une section validée</h3>
+              <p className="mt-1 text-xs text-amber-900">
+                Rouvrir la section permet d&apos;ajouter des périodes, de compléter les salaires ou de corriger une information.
+                L&apos;historique est conservé, le résultat de calcul affiché est retiré et la section devra être soumise puis validée de nouveau.
+              </p>
+              <label className="mt-3 block text-sm font-medium text-slate-700">
+                Motif de la réouverture (obligatoire)
+                <textarea className={inputClass} rows={3} maxLength={2000}
+                  value={reviewNote} onChange={e => setReviewNote(e.target.value)}
+                  placeholder="Ex. : salaire passé de 150 000 à 200 000 FCFA à compter de novembre 2024…" />
+              </label>
+              <button type="button" disabled={saving || !reviewNote.trim()}
+                onClick={() => void reopenSection()}
+                className="mt-3 rounded-xl border border-amber-500 bg-white px-5 py-2.5 text-sm font-semibold text-amber-900 disabled:opacity-50">
+                Rouvrir pour correction
               </button>
             </div>
           )}
